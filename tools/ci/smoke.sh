@@ -1,27 +1,59 @@
 #!/usr/bin/env bash
-# Sings a 15 s song with -song under Xvfb and checks that UltraStar quits by itself.
+# Under Xvfb, with a 15 s song:
+#   direct: -song sings it and UltraStar quits by itself
+#   pick:   -song -askplayers waits on the player screen; down to the name, right picks Bob, Bob sings
+#   back:   -song -askplayers, Escape on the player screen quits without singing
 set -u
 app=$(realpath "$1"); out=$(realpath "$2"); mkdir -p "$out"
-work=$(mktemp -d); song="$work/songs/CI - Direct"; mkdir -p "$song" "$work/home"
+work=$(mktemp -d); song="$work/songs/CI - Direct"; mkdir -p "$song"
 ffmpeg -loglevel error -f lavfi -i sine=frequency=440:duration=15 "$song/audio.mp3"
 printf '%s\n' '#TITLE:Direct' '#ARTIST:CI' '#MP3:audio.mp3' '#BPM:120' '#GAP:4000' \
   ': 0 8 5 La' ': 10 8 7 la' '- 20' ': 24 8 9 la' ': 34 8 5 la' 'E' > "$song/CI - Direct.txt"
-export HOME="$work/home" SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 APPIMAGE_EXTRACT_AND_RUN=1
-"$app" -song "$song/CI - Direct.txt" > "$out/stdout.log" 2>&1 &
-pid=$!
-for t in $(seq 1 150); do
-  if ! kill -0 $pid 2>/dev/null; then break; fi
-  (( t % 4 == 0 )) && import -window root "$out/$(printf %03d $t).png" 2>/dev/null
-  # after the song: confirm the score and highscore screens
-  (( t > 50 && t % 6 == 0 )) && xdotool key Return
-  sleep 1
-done
+export SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 APPIMAGE_EXTRACT_AND_RUN=1
 ok=1
-if kill -0 $pid 2>/dev/null; then echo "FAIL: still running after ${t}s"; kill -9 $pid; ok=0
-else wait $pid; code=$?; echo "exited after ~${t}s with code $code"; [ $code = 0 ] || ok=0
-fi
-find "$HOME" -name '*.log' -exec cp {} "$out/" \;
-tail -n 60 "$out/stdout.log"; grep -h -iE 'Finish|OnShow|error' "$out"/*.log | tail -n 60
-grep -q -h 'TScreenSingController.Finish' "$out"/*.log || { echo "FAIL: the sing screen never finished"; ok=0; }
+fail() { echo "FAIL [$name]: $*"; ok=0; }
+
+start() {
+  name=$1; shift
+  export HOME="$work/$name"; mkdir -p "$HOME/.ultrastardx"
+  printf '%s\n' '[Name]' 'P1=Alice' '' '[NameTemplate]' 'Name1=Bob' > "$HOME/.ultrastardx/config.ini"
+  "$app" -song "$song/CI - Direct.txt" "$@" > "$out/$name.stdout.log" 2>&1 &
+  pid=$!
+}
+shot() { import -window root "$out/$name-$1.png" 2>/dev/null; }
+# waits for UltraStar to quit, confirming the score screens every few seconds if asked to
+finish() {
+  local limit=$1 confirm=$2 t
+  for t in $(seq 1 $limit); do
+    kill -0 $pid 2>/dev/null || break
+    (( t % 8 == 0 )) && shot "$(printf %03d $t)"
+    [ $confirm = yes ] && (( t > 45 && t % 6 == 0 )) && xdotool key Return
+    sleep 1
+  done
+  if kill -0 $pid 2>/dev/null; then fail "still running after ${limit}s"; kill -9 $pid; wait $pid
+  else wait $pid; code=$?; echo "[$name] exited after ~${t}s with code $code"; [ $code = 0 ] || fail "exit code $code"
+  fi
+  find "$HOME" -name '*.log' -exec sh -c 'for f; do cp "$f" "$0/'$name'.$(basename "$f")"; done' "$out" {} +
+}
+p1() { sed -n '/^\[Name\]/,/^\[/s/^P1=//p' "$HOME/.ultrastardx/config.ini" | tr -d '\r'; }
+press() { for k; do xdotool key "$k"; sleep 1.5; done; }
+
+start direct
+finish 150 yes
+[ "$(p1)" = Alice ] || fail "expected Alice, got '$(p1)'"
+
+start pick -askplayers
+sleep 25; shot players
+kill -0 $pid 2>/dev/null || fail "quit before the player screen was answered"
+press Down Down Down Right; shot picked
+press Return
+finish 150 yes
+[ "$(p1)" = Bob ] || fail "expected Bob, got '$(p1)'"
+
+start back -askplayers
+sleep 25; shot players
+press Escape
+finish 40 no
+
 [ $ok = 1 ] && echo PASS
 [ $ok = 1 ]

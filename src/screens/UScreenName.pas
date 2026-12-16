@@ -86,6 +86,11 @@ type
 
       PlayerAvatarButton: array of integer;
 
+      KnownNames: array of UTF8String;
+
+      procedure LoadKnownNames;
+      procedure CycleName(Step: integer);
+
     public
       Goto_SingScreen: boolean; //If true then next Screen in SingScreen
       
@@ -124,6 +129,7 @@ implementation
 uses
 
   UCommon,
+  UDataBase,
   UGraphic,
   UHelp,
   ULanguage,
@@ -137,6 +143,61 @@ uses
   UTime,
   UUnicodeUtils,
   Math;
+
+// names that can be picked without a keyboard
+procedure TScreenName.LoadKnownNames;
+
+  procedure Add(const Name: UTF8String);
+  var
+    J: integer;
+  begin
+    if Trim(Name) = '' then
+      Exit;
+    for J := 0 to High(KnownNames) do
+      if UTF8CompareText(KnownNames[J], Name) = 0 then
+        Exit;
+    SetLength(KnownNames, Length(KnownNames) + 1);
+    KnownNames[High(KnownNames)] := Name;
+  end;
+
+var
+  I: integer;
+  Scored: TPlayerNameList;
+begin
+  SetLength(KnownNames, 0);
+  Scored := DataBase.GetPlayerNames;
+  for I := 0 to High(Scored) do
+    Add(Scored[I]);
+  for I := 0 to UIni.IMaxPlayerCount-1 do
+    if Ini.Name[I] <> 'Player' + IntToStr(I+1) then
+      Add(Ini.Name[I]);
+  for I := 0 to High(Ini.NameTemplate) do
+    if Ini.NameTemplate[I] <> 'Template' + IntToStr(I+1) then
+      Add(Ini.NameTemplate[I]);
+end;
+
+procedure TScreenName.CycleName(Step: integer);
+var
+  I, Index: integer;
+begin
+  if Length(KnownNames) = 0 then
+    Exit;
+
+  Index := -1;
+  for I := 0 to High(KnownNames) do
+    if UTF8CompareText(KnownNames[I], PlayerNames[PlayerIndex]) = 0 then
+    begin
+      Index := I;
+      Break;
+    end;
+
+  if (Index < 0) and (Step < 0) then
+    Index := 0;
+  Index := (Index + Step + Length(KnownNames)) mod Length(KnownNames);
+
+  PlayerNames[PlayerIndex] := KnownNames[Index];
+  Button[PlayerName].Text[0].Text := KnownNames[Index];
+end;
 
 function TScreenName.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 var
@@ -466,6 +527,9 @@ begin
             end;
           end;
 
+          if (Interaction = 3) then
+            CycleName(1);
+
           if (Interaction = 2) then
           begin
             SelectNext;
@@ -508,6 +572,9 @@ begin
               AvatarTarget := PlayerAvatars[PlayerIndex];
             end;
           end;
+
+          if (Interaction = 3) then
+            CycleName(-1);
 
           if (Interaction = 2) then
           begin
@@ -869,6 +936,7 @@ begin
   inherited;
 
   Ini.ReloadNames;
+  LoadKnownNames;
   CountIndex := Ini.Players;
 
   for I := 0 to UIni.IMaxPlayerCount-1 do

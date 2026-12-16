@@ -77,6 +77,7 @@ type
 
       // true while the song given with -song is being sung
       DirectSong: boolean;
+      AskPlayers: boolean;
 
       Renderer: string;
 
@@ -168,6 +169,7 @@ begin
   ScoreFile   := PATH_NONE;
   Song        := PATH_NONE;
   DirectSong  := false;
+  AskPlayers  := false;
 end;
 
 {**
@@ -212,6 +214,8 @@ begin
         Joypad    := True
       else if (Command = 'split') then
         Split     := spmSplit
+      else if (Command = 'askplayers') then
+        AskPlayers := True
       else if (Command = 'nosplit') then
         Split     := spmNoSplit
 

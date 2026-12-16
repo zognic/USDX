@@ -553,9 +553,14 @@ begin
     begin
       ScreenSong.Interaction := I;
       CatSongs.Selected := I;
-      ScreenName.OnShow;
       ScreenName.Goto_SingScreen := true;
-      ScreenName.ParseInput(SDLK_RETURN, 0, true);
+      if Params.AskPlayers then
+        Display.FadeTo(@ScreenName)
+      else
+      begin
+        ScreenName.OnShow;
+        ScreenName.ParseInput(SDLK_RETURN, 0, true);
+      end;
       Params.DirectSong := true;
       Exit(true);
     end;
