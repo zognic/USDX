@@ -165,15 +165,18 @@ var
   Scored: TPlayerNameList;
 begin
   SetLength(KnownNames, 0);
+  for I := 0 to High(Ini.NameTemplate) do
+    if Ini.NameTemplate[I] <> 'Template' + IntToStr(I+1) then
+      Add(Ini.NameTemplate[I]);
+  // a list of name templates is the list to pick from; without one, offer the names already in use
+  if Length(KnownNames) > 0 then
+    Exit;
   Scored := DataBase.GetPlayerNames;
   for I := 0 to High(Scored) do
     Add(Scored[I]);
   for I := 0 to UIni.IMaxPlayerCount-1 do
     if Ini.Name[I] <> 'Player' + IntToStr(I+1) then
       Add(Ini.Name[I]);
-  for I := 0 to High(Ini.NameTemplate) do
-    if Ini.NameTemplate[I] <> 'Template' + IntToStr(I+1) then
-      Add(Ini.NameTemplate[I]);
 end;
 
 procedure TScreenName.CycleName(Step: integer);
