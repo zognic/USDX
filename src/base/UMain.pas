@@ -245,7 +245,8 @@ begin
     {**
       * Start background music
       *}
-    if not Params.DirectSong then
+    // needs the party manager, the playlists and the plugins created above
+    if not StartDirectSong then
       SoundLib.StartBgMusic;
 
     //------------------------------
