@@ -301,6 +301,7 @@ procedure UnloadSingScreenTextures;
 procedure InitializeScreen;
 procedure LoadLoadingScreen;
 procedure LoadScreens(Title: string);
+function StartDirectSong: boolean;
 procedure UnloadScreens;
 
 procedure RequestSongReload;
@@ -664,8 +665,7 @@ begin
   LoadScreens(Title);
 
   SDL_SetWindowTitle(Screen, PChar(Title));
-  if not StartDirectSong then
-    Display.CurrentScreen^.FadeTo( @ScreenMain );
+  Display.CurrentScreen^.FadeTo( @ScreenMain );
 
   // work around to force a good screen initialization on MacOS
   {$IFDEF MACOS}
