@@ -17,7 +17,7 @@ start() {
   name=$1; shift
   export HOME="$work/$name"; mkdir -p "$HOME/.ultrastardx"
   printf '%s\n' '[Name]' 'P1=Alice' '' '[NameTemplate]' 'Name1=Bob' > "$HOME/.ultrastardx/config.ini"
-  "$app" -song "$song/CI - Direct.txt" "$@" > "$out/$name.stdout.log" 2>&1 &
+  "$app" -ConfigFile "$HOME/.ultrastardx/config.ini" -ScoreFile "$HOME/.ultrastardx/scores.db" -song "$song/CI - Direct.txt" "$@" > "$out/$name.stdout.log" 2>&1 &
   pid=$!
 }
 shot() { import -window root "$out/$name-$1.png" 2>/dev/null; }
