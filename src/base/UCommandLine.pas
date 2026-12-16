@@ -73,6 +73,10 @@ type
       SongPath:   IPath;
       ConfigFile: IPath;
       ScoreFile:  IPath;
+      Song:       IPath;
+
+      // true while the song given with -song is being sung
+      DirectSong: boolean;
 
       Renderer: string;
 
@@ -133,6 +137,7 @@ begin
   writeln('  '+ Fmt(cMediaInterfaces) +' : Show in-use media interfaces');
   writeln('  '+ Fmt(cDebug) +' : Display Debugging info');
   writeln('  '+ Fmt(cCheckSongs) +' : Fully validate song files during startup');
+  writeln('  '+ Fmt('song <file>') +' : Sing this song file (.txt) right away, quit afterwards');
   writeln;
 
   platform.halt;
@@ -161,6 +166,8 @@ begin
   SongPath    := PATH_NONE;
   ConfigFile  := PATH_NONE;
   ScoreFile   := PATH_NONE;
+  Song        := PATH_NONE;
+  DirectSong  := false;
 end;
 
 {**
@@ -294,6 +301,12 @@ begin
           // write value to string
           ScoreFile := Path(ParamStr(I + 1));
         end;
+      end
+
+      else if (Command = 'song') then
+      begin
+        if (PCount > I) then
+          Song := Path(ParamStr(I + 1)).GetAbsolutePath();
       end
 
       else if (Command = 'renderer') then

@@ -433,6 +433,13 @@ begin
   SetLength(Result, 0);
   SetLength(AllDirs, 0);
 
+  if Params.Song.IsSet and Params.Song.IsFile then
+  begin
+    SetLength(Result, 1);
+    Result[0] := Params.Song;
+    Exit;
+  end;
+
   if SongPaths = nil then
     Exit;
 

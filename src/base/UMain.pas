@@ -245,7 +245,8 @@ begin
     {**
       * Start background music
       *}
-    SoundLib.StartBgMusic;
+    if not Params.DirectSong then
+      SoundLib.StartBgMusic;
 
     //------------------------------
     // Start Mainloop

@@ -339,6 +339,14 @@ begin
       end;
     end;
 
+    // a song started with -song quits where it would return to the menus
+    if Params.DirectSong and
+       ((NextScreen = @ScreenSong) or (NextScreen = @ScreenMain)) then
+    begin
+      NextScreen := nil;
+      BlackScreen := true;
+    end;
+
     if (not assigned(NextScreen)) and (not BlackScreen) then
     begin
       ePreDraw.CallHookChain(false);

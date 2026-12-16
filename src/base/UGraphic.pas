@@ -537,6 +537,31 @@ end;
 const
   WINDOW_ICON = 'icons/ultrastardx-icon.png';
 
+// Starts singing the song given with -song. The player screen is confirmed
+// as is, so the players of the last session are used.
+function StartDirectSong: boolean;
+var
+  I: integer;
+begin
+  Result := false;
+  if not (Params.Song.IsSet and Params.Song.IsFile) then
+    Exit;
+
+  for I := 0 to High(CatSongs.Song) do
+    if not CatSongs.Song[I].Main then
+    begin
+      ScreenSong.Interaction := I;
+      CatSongs.Selected := I;
+      ScreenName.OnShow;
+      ScreenName.Goto_SingScreen := true;
+      ScreenName.ParseInput(SDLK_RETURN, 0, true);
+      Params.DirectSong := true;
+      Exit(true);
+    end;
+
+  Log.LogError('Could not load the song given with -song: ' + Params.Song.ToNative);
+end;
+
 procedure Initialize3D (Title: string);
 var
   Icon: PSDL_Surface;
@@ -639,7 +664,8 @@ begin
   LoadScreens(Title);
 
   SDL_SetWindowTitle(Screen, PChar(Title));
-  Display.CurrentScreen^.FadeTo( @ScreenMain );
+  if not StartDirectSong then
+    Display.CurrentScreen^.FadeTo( @ScreenMain );
 
   // work around to force a good screen initialization on MacOS
   {$IFDEF MACOS}
