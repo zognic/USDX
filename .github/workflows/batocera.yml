@@ -1,46 +1,101 @@
 name: Batocera AppImage
+# Keeps the fork in step with upstream releases and publishes the AppImage the ultrastar-batocera service downloads.
+# Every day: if UltraStar-Deluxe/USDX has a new release, merge it into this branch, build, test, publish a release
+# "<upstream tag>-song.<n>". A push to this branch or a manual run also builds and publishes.
+# The schedule only runs from the default branch: this branch (batocera) must be the default branch of the fork.
+# A merge conflict fails the run (GitHub emails it): fix by hand, push, the push publishes.
 on:
+  schedule:
+    - cron: '17 5 * * *'
   push:
     branches: [batocera]
   workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
   build:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/cache@v5
+        with:
+          ref: batocera
+          fetch-depth: 0
+      - name: Merge the latest upstream release
+        id: sync
+        run: |
+          set -e
+          git config user.name "usdx-batocera-bot"
+          git config user.email "actions@users.noreply.github.com"
+          tag=$(gh release view -R UltraStar-Deluxe/USDX --json tagName -q .tagName)
+          git fetch --no-tags https://github.com/UltraStar-Deluxe/USDX.git "refs/tags/$tag:refs/tags/$tag"
+          build=0
+          [ "${{ github.event_name }}" = schedule ] || build=1
+          if ! git merge-base --is-ancestor "$tag" HEAD; then
+            if ! git merge --no-commit --no-ff "$tag"; then
+              echo "::error::merging $tag conflicts: merge it by hand into batocera and push"
+              exit 1
+            fi
+            # a token without the workflows permission cannot push workflow files: keep ours only
+            for f in .github/workflows/*; do
+              [ "$(basename "$f")" = batocera.yml ] || git rm -q -f "$f"
+            done
+            git commit -q -m "Merge upstream $tag"
+            git push origin HEAD:batocera
+            build=1
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - if: steps.sync.outputs.build == '1'
+        uses: actions/cache@v5
         with:
           key: linux-docker-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
           path: dists/linux/prefix
-      - uses: docker/setup-buildx-action@v4
-      - run: |
+      - if: steps.sync.outputs.build == '1'
+        uses: docker/setup-buildx-action@v4
+      - if: steps.sync.outputs.build == '1'
+        run: |
           cd dists/linux
           ./dockerenv.sh --dockerfile > Dockerfile
-      - uses: docker/build-push-action@v7
+      - if: steps.sync.outputs.build == '1'
+        uses: docker/build-push-action@v7
         with:
           context: dists/linux
           cache-from: type=gha
           cache-to: type=gha,mode=max,ignore-error=true
           load: true
           tags: usdx/buildenv:latest
-      - name: Build
+      - if: steps.sync.outputs.build == '1'
+        name: Build
         run: |
           cd dists/linux
           sed -i '/docker/s/-it\>//' dockerenv.sh
           ./dockerenv.sh --use-existing=usdx/buildenv:latest make compress
           mv UltraStar*.AppImage ../../UltraStarDeluxe-batocera.AppImage
-      - uses: actions/upload-artifact@v6
+      - if: steps.sync.outputs.build == '1'
+        uses: actions/upload-artifact@v6
         with:
           name: appimage
           path: UltraStarDeluxe-batocera.AppImage
-      - name: Test -song
+      - if: steps.sync.outputs.build == '1'
+        name: Test -song
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool ffmpeg imagemagick libgl1-mesa-dri pulseaudio >/dev/null
           pulseaudio --start || true
           xvfb-run -a -s "-screen 0 1280x720x24" tools/ci/smoke.sh UltraStarDeluxe-batocera.AppImage smoke-out
-      - uses: actions/upload-artifact@v6
-        if: always()
+      - if: always() && steps.sync.outputs.build == '1'
+        uses: actions/upload-artifact@v6
         with:
           name: smoke
           path: smoke-out
+      - name: Publish the release
+        if: steps.sync.outputs.build == '1'
+        run: |
+          set -e
+          base=$(git tag --merged HEAD --list 'v20*' | grep -v -- '-song' | sort -V | tail -1)
+          n=$(( $(git tag -l "$base-song.*" | wc -l) + 1 ))
+          cp UltraStarDeluxe-batocera.AppImage UltraStarDeluxe-song.AppImage
+          gh release create "$base-song.$n" UltraStarDeluxe-song.AppImage --latest \
+            --target "$(git rev-parse HEAD)" --title "UltraStar Deluxe $base + -song ($n)" \
+            --notes "Official $base plus the additions of this fork (-song, -askplayers, player names without a keyboard)."
