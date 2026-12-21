@@ -72,16 +72,9 @@ uses
 
   freetype               in 'lib\freetype\freetype.pas',
 
-  {$IFDEF UseBass}
-  BASS                   in 'lib\bass\delphi\bass.pas',
-  UAudioCore_Bass        in 'media\UAudioCore_Bass.pas',
-  {$ENDIF}
   {$IFDEF UsePortaudio}
   portaudio              in 'lib\portaudio\portaudio.pas',
   UAudioCore_Portaudio   in 'media\UAudioCore_Portaudio.pas',
-  {$ENDIF}
-  {$IFDEF UsePortmixer}
-  portmixer              in 'lib\portmixer\portmixer.pas',
   {$ENDIF}
   {$IFDEF UsePortMidi}
   portmidi               in 'lib\portmidi\portmidi.pp',
@@ -151,7 +144,6 @@ uses
   ULuaRenderer   in 'lua\ULuaRenderer.pas',
   ULuaLog        in 'lua\ULuaLog.pas',
   ULuaText       in 'lua\ULuaText.pas',
-  ULuaTexture    in 'lua\ULuaTexture.pas',
   UHookableEvent in 'lua\UHookableEvent.pas',
   ULuaCore       in 'lua\ULuaCore.pas',
   ULuaUsdx       in 'lua\ULuaUsdx.pas',
@@ -270,12 +262,6 @@ uses
   // must be after UVideo, so it will not be the default video module
   UVisualizer               in 'media\UVisualizer.pas',
 {$ENDIF}
-{$IFDEF UseBASSInput}
-  UAudioInput_Bass          in 'media\UAudioInput_Bass.pas',
-{$ENDIF}
-{$IFDEF UseBASSPlayback}
-  UAudioPlayback_Bass       in 'media\UAudioPlayback_Bass.pas',
-{$ENDIF}
 {$IFDEF UseSDLInput}
   UAudioInput_SDL           in 'media\UAudioInput_SDL.pas',
 {$ENDIF}
@@ -364,8 +350,6 @@ uses
 
   SysUtils;
 
-const
-  sLineBreakWin = AnsiString(#13#10);//Windows-Style Linebreak. Older USDX versions don't support other formats.
 var
   I: Integer;
   Report: string;

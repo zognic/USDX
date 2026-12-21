@@ -99,6 +99,7 @@ const
   cDebug           = 'debug';
   cCheckSongs      = 'check-songs';
   cMediaInterfaces = 'showinterfaces';
+  cSong            = 'song';
 
 
 implementation
@@ -138,7 +139,7 @@ begin
   writeln('  '+ Fmt(cMediaInterfaces) +' : Show in-use media interfaces');
   writeln('  '+ Fmt(cDebug) +' : Display Debugging info');
   writeln('  '+ Fmt(cCheckSongs) +' : Fully validate song files during startup');
-  writeln('  '+ Fmt('song <file>') +' : Sing this song file (.txt) right away, quit afterwards');
+  writeln('  '+ Fmt(cSong + ' <file>') +' : Sing only the given song file, then exit');
   writeln;
 
   platform.halt;
@@ -307,10 +308,14 @@ begin
         end;
       end
 
-      else if (Command = 'song') then
+      else if (Command = cSong) then
       begin
+        // check if there is another parameter to get the value from
         if (PCount > I) then
-          Song := Path(ParamStr(I + 1)).GetAbsolutePath();
+        begin
+          // write value to string
+          Song := Path(ParamStr(I + 1)).GetAbsolutePath;
+        end;
       end
 
       else if (Command = 'renderer') then

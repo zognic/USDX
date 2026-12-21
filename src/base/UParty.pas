@@ -188,10 +188,6 @@ type
     { indicates that current round has already been played }
     procedure RoundPlayed;
 
-    { true if in a Party Game (not in standard mode) }
-    property PartyGame: Boolean read BPartyGame;
-
-
     { returns true if last round was already played }
     function GameFinished: Boolean;
 
@@ -217,7 +213,6 @@ type
     function GetWinnerString(Round: integer): UTF8String;
 
     procedure SaveSungPartySong(ID: integer);
-    function SongNotSungAndNotDuet(ID, N_DuetSongs: integer): boolean;
 
     destructor  Destroy; override;
   end;
@@ -759,6 +754,14 @@ begin
   if (CurRound > High(Rounds)) then
     CurRound := -1; //< last round played
 
+  if CurRound = -1 then
+  begin
+    ScreenSong.PartyMedleySelection := false;
+    ScreenSong.MakeMedley := false;
+    if ScreenSong.Mode = smMedley then
+      ScreenSong.Mode := ScreenSong.PartyMode;
+  end;
+
   Result := CurRound;
 
   // some lines concerning the next round
@@ -810,8 +813,11 @@ begin
     if (P <> nil) then
     begin
       if (P.CallFunctionByName(Func, 0, 1)) then
+      begin
         // check result
-        Result := (lua_toboolean(P.LuaState, 1));
+        Result := lua_toboolean(P.LuaState, -1);
+        lua_pop(P.LuaState, 1);
+      end;
     end;
   end;
 end;
@@ -828,6 +834,11 @@ begin
     ExecuteDefault := true
   else if (CurRound >= 0) then
   begin
+    if bPartyGame and (ScreenSong.Mode = smMedley) then
+      ScreenSong.Mode := ScreenSong.PartyMode;
+    ScreenSong.PartyMedleySelection := false;
+    ScreenSong.MakeMedley := false;
+
     // we set screen song to party mode
     // plugin should not have to do this if it
     // don't want default procedure to be executed
@@ -1046,37 +1057,6 @@ procedure TPartyGame.SaveSungPartySong(ID: integer);
 begin
   SetLength(SungPartySongs, Length(SungPartySongs) + 1);
   SungPartySongs[High(SungPartySongs)] := ID;
-end;
-
-function TPartyGame.SongNotSungAndNotDuet(ID, N_DuetSongs: integer): boolean;
-var
-  I: integer;
-  Sung: boolean;
-begin
-  Sung := false;
-
-  if (CatSongs.Song[ID].isDuet) then
-  begin
-    Result := false;
-    Exit;
-  end;
-
-  for I := 0 to High(SungPartySongs) do
-  begin
-    if (SungPartySongs[I] = ID) then
-      Sung := true;
-  end;
-
-  if (Sung) then
-  begin
-    if (Songs.SongList.Count - High(Party.SungPartySongs) - N_DuetSongs <= 1) then
-      Result := true
-    else
-      Result := false
-  end
-  else
-    Result := true;
-
 end;
 
 end.

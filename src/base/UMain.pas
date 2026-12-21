@@ -89,20 +89,65 @@ uses
   UBeatTimer,
   UPlatform,
   URenderer,
+  UScreenSingController,
   USkins,
+  USongs,
   UThemes,
   UParty,
   UPartyTournament,
   ULuaCore,
   ULuaRenderer,
   ULuaLog,
-  ULuaTexture,
   ULuaText,
   ULuaParty,
   ULuaScreenSing,
   UTime,
   UWebcam;
   //UVideoAcinerella;
+
+// starts singing the song given with the -song parameter
+procedure StartSingleSong;
+var
+  I: integer;
+begin
+  if (Songs.SongList.Count = 0) then
+  begin
+    Log.LogError('Could not load song: ' + Params.Song.ToNative, 'StartSingleSong');
+    ExitCode := 1;
+    Display.Fade := 0;
+    Display.NextScreenWithCheck := nil;
+    Display.CheckOK := true;
+    Exit;
+  end;
+
+  // with tabs enabled the first entry is the category button
+  for I := 0 to High(CatSongs.Song) do
+  begin
+    if not CatSongs.Song[I].Main then
+    begin
+      CatSongs.Selected := I;
+      Break;
+    end;
+  end;
+
+  // quit where the menus would come back (see TDisplay.Draw), after the score screens
+  Params.DirectSong := true;
+
+  if Params.AskPlayers then
+  begin
+    // let the player pick the names, then sing
+    ScreenSong.Interaction := CatSongs.Selected;
+    ScreenName.Goto_SingScreen := true;
+    Display.FadeTo(@ScreenName);
+  end
+  else
+  begin
+    // the players of the last session
+    ScreenName.LoadPlayersFromIni;
+    ScreenSing := TScreenSingController.Create;
+    Display.CurrentScreen^.FadeTo(@ScreenSing);
+  end;
+end;
 
 procedure Main;
 var
@@ -245,8 +290,9 @@ begin
     {**
       * Start background music
       *}
-    // needs the party manager, the playlists and the plugins created above
-    if not StartDirectSong then
+    if Params.Song.IsSet then
+      StartSingleSong
+    else
       SoundLib.StartBgMusic;
 
     //------------------------------
@@ -530,6 +576,12 @@ begin
 
           // remap the "keypad enter" key to the "standard enter" key
           if (Event.key.keysym.sym = SDLK_KP_ENTER) then Event.key.keysym.sym := SDLK_RETURN;
+
+          // ignore auto-repeat of confirm/back keys: a held (or, on some Wayland
+          // compositors, falsely repeated) Enter/Escape must not trigger the next screen
+          if (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat <> 0) and
+             ((Event.key.keysym.sym = SDLK_RETURN) or (Event.key.keysym.sym = SDLK_ESCAPE)) then
+            Continue;
 
           if not Assigned(Display.NextScreen) then
           begin //drop input when changing screens

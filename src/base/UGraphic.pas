@@ -113,7 +113,6 @@ type
 
 var
   Screen:         PSDL_Window;
-  LoadingThread:  PSDL_Thread;
   Mutex:          PSDL_Mutex;
 
   CurrentWindowMode:      FullscreenModes;
@@ -284,16 +283,11 @@ const
   Skin_P1_LinesG = 0.5;
   Skin_P1_LinesB = 0.5;
 
-  Skin_P2_LinesR = 0.5; // 1 0.6 0.6
-  Skin_P2_LinesG = 0.5;
-  Skin_P2_LinesB = 0.5;
-
   Skin_P1_NotesB = 250;
   Skin_P2_NotesB = 430; // 430 / 300
 
 procedure Initialize3D (Title: string);
 procedure Finalize3D;
-procedure Reinitialize3D;
 
 procedure LoadTextures;
 procedure LoadSingScreenTextures(ForceReload: boolean = false);
@@ -301,13 +295,10 @@ procedure UnloadSingScreenTextures;
 procedure InitializeScreen;
 procedure LoadLoadingScreen;
 procedure LoadScreens(Title: string);
-function StartDirectSong: boolean;
 procedure UnloadScreens;
 
 procedure RequestSongReload;
 procedure ReloadSongsIfRequested;
-
-function LoadingThreadFunction: integer;
 
 procedure UpdateResolution;
 procedure UpdateVideoMode;
@@ -538,40 +529,9 @@ end;
 const
   WINDOW_ICON = 'icons/ultrastardx-icon.png';
 
-// Starts singing the song given with -song. The player screen is confirmed
-// as is, so the players of the last session are used.
-function StartDirectSong: boolean;
-var
-  I: integer;
-begin
-  Result := false;
-  if not (Params.Song.IsSet and Params.Song.IsFile) then
-    Exit;
-
-  for I := 0 to High(CatSongs.Song) do
-    if not CatSongs.Song[I].Main then
-    begin
-      ScreenSong.Interaction := I;
-      CatSongs.Selected := I;
-      ScreenName.Goto_SingScreen := true;
-      if Params.AskPlayers then
-        Display.FadeTo(@ScreenName)
-      else
-      begin
-        ScreenName.OnShow;
-        ScreenName.ParseInput(SDLK_RETURN, 0, true);
-      end;
-      Params.DirectSong := true;
-      Exit(true);
-    end;
-
-  Log.LogError('Could not load the song given with -song: ' + Params.Song.ToNative);
-end;
-
 procedure Initialize3D (Title: string);
 var
   Icon: PSDL_Surface;
-  MaxTextureSize: integer;
   DisplayIndex: integer;
   DisplayMode: TSDL_DisplayMode;
 begin
@@ -689,11 +649,6 @@ begin
   UnloadFontTextures;
   Renderer.Free;
   SDL_QuitSubSystem(SDL_INIT_VIDEO);
-end;
-
-procedure Reinitialize3D;
-begin
-  InitializeScreen;
 end;
 
 procedure InitializeScreen;
@@ -1189,12 +1144,6 @@ begin
   end
   else
     ShowScreenAfterSongReload(@ScreenMain);
-end;
-
-function LoadingThreadFunction: integer;
-begin
-  LoadScreens(USDXVersionStr);
-  Result:= 1;
 end;
 
 procedure UnloadScreens;

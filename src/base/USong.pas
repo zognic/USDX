@@ -51,9 +51,6 @@ uses
   {$IFDEF DARWIN}
     cthreads,
   {$ENDIF}
-  {$IFDEF USE_PSEUDO_THREAD}
-    PseudoThread,
-  {$ENDIF}
   UCatCovers,
   UFilesystem,
   ULog,
@@ -123,7 +120,6 @@ type
 
     function ParseLyricStringParam(const Line: RawByteString; var LinePos: integer): RawByteString;
     function ParseLyricIntParam(const Line: RawByteString; var LinePos: integer): integer;
-    function ParseLyricFloatParam(const Line: RawByteString; var LinePos: integer): extended;
     function ParseLyricCharParam(const Line: RawByteString; var LinePos: integer): AnsiChar;
     function ParseLyricText(const Line: RawByteString; var LinePos: integer): RawByteString;
 
@@ -549,22 +545,6 @@ begin
     Result := 0;
     LinePos := OldLinePos;
     raise EUSDXParseException.Create('Integer expected');
-  end;
-end;
-
-function TSong.ParseLyricFloatParam(const Line: RawByteString; var LinePos: integer): extended;
-var
-  Str: RawByteString;
-  OldLinePos: integer;
-begin
-  OldLinePos := LinePos;
-  Str := ParseLyricStringParam(Line, LinePos);
-
-  if not TryStrToFloat(Str, Result) then
-  begin // on convert error
-    Result := 0;
-    LinePos := OldLinePos;
-    raise EUSDXParseException.Create('Float expected');
   end;
 end;
 
@@ -1637,7 +1617,7 @@ begin
 
     //if a note w/ a lower pitch then the current basenote is found
     //we replace the basenote w/ the current notes pitch
-    if Notes[HighNote].Tone < BaseNote then
+    if (Notes[HighNote].Tone < BaseNote) and (Notes[HighNote].NoteType <> ntFreestyle) then
       BaseNote := Notes[HighNote].Tone;
 
     Notes[HighNote].Color := 1; // default color to 1 for editor

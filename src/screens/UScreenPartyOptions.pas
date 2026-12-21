@@ -62,7 +62,6 @@ type
 
       procedure FillLevel;
       procedure FillPlaylist;
-      procedure FillPlaylistJukebox;
       procedure SetPlaylists;
       procedure SetPlaylist2;
       function ApplyPlaylistRestriction: boolean;
@@ -238,15 +237,6 @@ begin
   IPlaylist[2] := Language.Translate('PARTY_PLAYLIST_PLAYLIST');
 end;
 
-procedure TScreenPartyOptions.FillPlaylistJukebox;
-begin
-  SetLength(IPlaylist, 3);
-
-  IPlaylist[0] := Language.Translate('PARTY_PLAYLIST_ALL');
-  IPlaylist[1] := Language.Translate('PARTY_PLAYLIST_CATEGORY');
-  IPlaylist[2] := Language.Translate('PARTY_PLAYLIST_PLAYLIST');
-end;
-
 procedure TScreenPartyOptions.FillLevel;
 begin
   SetLength(ILevel, 3);
@@ -378,6 +368,8 @@ begin
       PlaylistMan.CurPlayList := Playlist2;
   end;
 
+  ScreenSong.PartyPlaylistMode := PlaylistMan.Mode;
+  ScreenSong.PartyPlaylistIndex := PlaylistMan.CurPlayList;
   Result := true;
 end;
 
@@ -387,6 +379,7 @@ begin
     Exit;
 
   ScreenSong.Mode := smPartyClassic;
+  ScreenSong.PartyMode := ScreenSong.Mode;
 
   AudioPlayback.PlaySound(SoundLib.Start);
   //Go to Player Screen
@@ -399,6 +392,7 @@ begin
     Exit;
 
   ScreenSong.Mode := smPartyFree;
+  ScreenSong.PartyMode := ScreenSong.Mode;
   AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyPlayer);
 end;
@@ -409,6 +403,7 @@ begin
     Exit;
 
   ScreenSong.Mode := smPartyTournament;
+  ScreenSong.PartyMode := ScreenSong.Mode;
   AudioPlayback.PlaySound(SoundLib.Start);
   FadeTo(@ScreenPartyTournamentPlayer);
 end;

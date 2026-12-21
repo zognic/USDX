@@ -106,10 +106,14 @@ task_projectm() {
 	# When the AppImage OS is upgraded to a later release, the patch can be deleted
 	patch -p1 < $root/projectM-gcc-4.9.patch
 
-	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF
+	# USDX defaults to the GLES renderer on ARM, and projectM 4.0 can only be built for either GL or GLES
+	local gles=OFF
+	[ "$ARCH" != "aarch64" ] || gles=ON
+
+	cmake -DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_PLAYLIST=OFF -DENABLE_GLES=$gles
 	make $makearg
 	make install
-	ln -s /usr/lib/x86_64-linux-gnu/pkgconfig/gl.pc $PREFIX/lib/pkgconfig/opengl.pc
+	ln -s "$(pkg-config --variable=pcfiledir gl)/gl.pc" $PREFIX/lib/pkgconfig/opengl.pc
 }
 
 task_desktop_file_utils() {
@@ -551,20 +555,10 @@ task_usdx() {
 	make LDFLAGS="-O2 --sort-common --as-needed -z relro" INSTALL_DATADIR="../share/ultrastardx"
 	rm -rf "$OUTPUT"
 	make DESTDIR="$OUTPUT/" install
-	for i in 32 256 512 ; do
-		mkdir -p "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps"
-		cp "$root/../../icons/ultrastardx-icon_${i}.png" "$OUTPUT/usr/share/icons/hicolor/${i}x${i}/apps/ultrastardx.png"
-	done
 	ln -s "usr/share/icons/hicolor/256x256/apps/ultrastardx.png" "$OUTPUT/.DirIcon"
-	mkdir -p "$OUTPUT/usr/share/icons/hicolor/scalable/apps"
-	cp "$root/../../icons/ultrastardx-icon.svg" "$OUTPUT/usr/share/icons/hicolor/scalable/apps/ultrastardx.svg"
 	ln -s "usr/share/icons/hicolor/scalable/apps/ultrastardx.svg" "$OUTPUT/ultrastardx.svg"
-	mkdir -p "$OUTPUT/usr/share/applications"
-	cp "$root/../ultrastardx.desktop" "$OUTPUT/usr/share/applications"
 	ln -s "usr/share/applications/ultrastardx.desktop" "$OUTPUT/"
-	mkdir -p "$OUTPUT/usr/share/metainfo"
 	appdata="$OUTPUT/usr/share/metainfo/ultrastardx.appdata.xml"
-	cp "$root/../ultrastardx.appdata.xml" "$appdata"
 	version=`git describe --tags --match='v*' || true`
 	if [ -n "$version" ] ; then
 		version=${version#v}
