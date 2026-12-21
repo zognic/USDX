@@ -117,7 +117,7 @@ jobs:
       - name: Test -song
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool ffmpeg imagemagick libgl1-mesa-dri pulseaudio >/dev/null
+          sudo apt-get install -y -qq xvfb xdotool ffmpeg imagemagick libgl1-mesa-dri libgles2 pulseaudio >/dev/null
           pulseaudio --start || true
           xvfb-run -a -s "-screen 0 1280x720x24" tools/ci/smoke.sh UltraStarDeluxe-song${{ matrix.suffix }}.AppImage smoke-out
       - if: always()
