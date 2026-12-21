@@ -1,7 +1,12 @@
 name: Batocera AppImage
-# Keeps the fork in step with upstream releases and publishes the AppImage the ultrastar-batocera service downloads.
-# Every day: if UltraStar-Deluxe/USDX has a new release, merge it into this branch, build, test, publish a release
-# "<upstream tag>-song.<n>". A push to this branch or a manual run also builds and publishes.
+# Keeps the fork in step with upstream releases and publishes the AppImages the ultrastar-batocera service downloads:
+# one for x86_64 (Intel/AMD) and one for aarch64 (ARM), both with the additions of this fork.
+# Every day: if UltraStar-Deluxe/USDX has a new release, merge it into this branch, build both, test both, publish a
+# release "<upstream tag>-song.<n>" with
+#   UltraStarDeluxe-song.AppImage           (x86_64: the name the service has always used)
+#   UltraStarDeluxe-song-aarch64.AppImage   (ARM)
+# A push to this branch or a manual run also builds and publishes. If one of the two builds or tests fails,
+# nothing is published.
 # The schedule only runs from the default branch: this branch (batocera) must be the default branch of the fork.
 # A merge conflict fails the run (GitHub emails it): fix by hand, push, the push publishes.
 on:
@@ -15,8 +20,13 @@ permissions:
 env:
   GH_TOKEN: ${{ github.token }}
 jobs:
-  build:
+  sync:
     runs-on: ubuntu-22.04
+    outputs:
+      build: ${{ steps.sync.outputs.build }}
+      sha: ${{ steps.sync.outputs.sha }}
+      base: ${{ steps.sync.outputs.base }}
+      n: ${{ steps.sync.outputs.n }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,57 +55,95 @@ jobs:
             git push origin HEAD:batocera
             build=1
           fi
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-      - if: steps.sync.outputs.build == '1'
-        uses: actions/cache@v5
+          base=$(git tag --merged HEAD --list 'v20*' | grep -v -- '-song' | sort -V | tail -1)
+          n=$(( $(git tag -l "$base-song.*" | wc -l) + 1 ))
+          {
+            echo "build=$build"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "base=$base"
+            echo "n=$n"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: sync
+    if: needs.sync.outputs.build == '1'
+    name: Build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+            suffix: ''
+          - arch: aarch64
+            runner: ubuntu-22.04-arm
+            suffix: -aarch64
+    steps:
+      - uses: actions/checkout@v6
         with:
-          key: linux-docker-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
+          ref: ${{ needs.sync.outputs.sha }}
+      - uses: actions/cache@v5
+        with:
+          key: linux-docker-${{ matrix.arch }}-${{ hashFiles('dists/linux/dl.sh', 'dists/linux/tasks.sh', 'dists/linux/dockerenv.sh', 'dists/linux/Dockerfile.in') }}
           path: dists/linux/prefix
-      - if: steps.sync.outputs.build == '1'
-        uses: docker/setup-buildx-action@v4
-      - if: steps.sync.outputs.build == '1'
-        run: |
+      - uses: docker/setup-buildx-action@v4
+      - run: |
           cd dists/linux
           ./dockerenv.sh --dockerfile > Dockerfile
-      - if: steps.sync.outputs.build == '1'
-        uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@v7
         with:
           context: dists/linux
-          cache-from: type=gha
-          cache-to: type=gha,mode=max,ignore-error=true
+          cache-from: type=gha,scope=batocera-${{ matrix.arch }}
+          cache-to: type=gha,scope=batocera-${{ matrix.arch }},mode=max,ignore-error=true
           load: true
           tags: usdx/buildenv:latest
-      - if: steps.sync.outputs.build == '1'
-        name: Build
+      - name: Build
         run: |
           cd dists/linux
           sed -i '/docker/s/-it\>//' dockerenv.sh
           ./dockerenv.sh --use-existing=usdx/buildenv:latest make compress
-          mv UltraStar*.AppImage ../../UltraStarDeluxe-batocera.AppImage
-      - if: steps.sync.outputs.build == '1'
-        uses: actions/upload-artifact@v6
+          mv UltraStar*.AppImage ../../UltraStarDeluxe-song${{ matrix.suffix }}.AppImage
+      - name: Check the architecture of the AppImage
+        run: |
+          info=$(file UltraStarDeluxe-song${{ matrix.suffix }}.AppImage)
+          echo "$info"
+          grep -q "${{ matrix.arch == 'x86_64' && 'x86-64' || 'ARM aarch64' }}" <<< "$info"
+      - uses: actions/upload-artifact@v6
         with:
-          name: appimage
-          path: UltraStarDeluxe-batocera.AppImage
-      - if: steps.sync.outputs.build == '1'
-        name: Test -song
+          name: appimage-${{ matrix.arch }}
+          path: UltraStarDeluxe-song${{ matrix.suffix }}.AppImage
+          if-no-files-found: error
+      - name: Test -song
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xdotool ffmpeg imagemagick libgl1-mesa-dri pulseaudio >/dev/null
           pulseaudio --start || true
-          xvfb-run -a -s "-screen 0 1280x720x24" tools/ci/smoke.sh UltraStarDeluxe-batocera.AppImage smoke-out
-      - if: always() && steps.sync.outputs.build == '1'
+          xvfb-run -a -s "-screen 0 1280x720x24" tools/ci/smoke.sh UltraStarDeluxe-song${{ matrix.suffix }}.AppImage smoke-out
+      - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: smoke
+          name: smoke-${{ matrix.arch }}
           path: smoke-out
+
+  publish:
+    needs: [sync, build]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: appimage-*
+          path: assets
+          merge-multiple: true
       - name: Publish the release
-        if: steps.sync.outputs.build == '1'
         run: |
           set -e
-          base=$(git tag --merged HEAD --list 'v20*' | grep -v -- '-song' | sort -V | tail -1)
-          n=$(( $(git tag -l "$base-song.*" | wc -l) + 1 ))
-          cp UltraStarDeluxe-batocera.AppImage UltraStarDeluxe-song.AppImage
-          gh release create "$base-song.$n" UltraStarDeluxe-song.AppImage --latest \
-            --target "$(git rev-parse HEAD)" --title "UltraStar Deluxe $base + -song ($n)" \
-            --notes "Official $base plus the additions of this fork (-song, -askplayers, player names without a keyboard)."
+          ls -l assets
+          cd assets
+          sha256sum UltraStarDeluxe-song*.AppImage
+          gh release create "${{ needs.sync.outputs.base }}-song.${{ needs.sync.outputs.n }}" \
+            UltraStarDeluxe-song.AppImage UltraStarDeluxe-song-aarch64.AppImage --latest \
+            -R "${{ github.repository }}" \
+            --target "${{ needs.sync.outputs.sha }}" \
+            --title "UltraStar Deluxe ${{ needs.sync.outputs.base }} + -song (${{ needs.sync.outputs.n }})" \
+            --notes "Official ${{ needs.sync.outputs.base }} plus the additions of this fork (-song, -askplayers, player names without a keyboard), for x86_64 and aarch64 (ARM)."
